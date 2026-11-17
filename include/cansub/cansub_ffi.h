@@ -84,6 +84,10 @@ extern "C" {
  * @section cansub_conventions_building Building
  *
  * When building statically for Windows, build the library and all consumers with CANSUB_STATIC defined.
+ * Consumers of the static library on Windows must also link bcrypt, as the bundled mbedTLS gathers entropy with
+ * BCryptGenRandom(). If consuming via CMake, the bcrypt link should already be set up. The shared library links it
+ * itself.
+ *
  * The shared library itself is built with CANSUB_BUILDING_SHARED defined, which the library's build system sets.
  * Consumers never define it.
  *

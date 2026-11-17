@@ -110,6 +110,10 @@ endforeach ()
 # Properties for the static library.
 target_compile_definitions(cansub PUBLIC CANSUB_STATIC)
 
+# The bundled mbedTLS gathers entropy with BCryptGenRandom() on Windows. As it is marked as compile-only below,
+# consumers of the static library get bcrypt from here instead.
+target_link_libraries(cansub INTERFACE $<$<PLATFORM_ID:Windows>:bcrypt>)
+
 # Bundle the third-party objects into the static library, so it's the only archive to link.
 # The third-party targets are compile-only here, so they are not passed on to consumers as link dependencies.
 foreach (lib ${LIBRARY_THIRDPARTY_LIBS})
