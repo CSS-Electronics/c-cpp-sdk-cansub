@@ -18,6 +18,7 @@
 # Adaptions for CANsub library
 # - The framework folders have been removed
 # - GEN_FILES defaults to OFF, as the generated files are included
+# - The everest driver has been removed
 # - The pqcp driver has been removed
 #
 
@@ -441,8 +442,8 @@ if(ENABLE_TESTING OR ENABLE_PROGRAMS)
                 include
                 tf-psa-crypto/include
                 tf-psa-crypto/drivers/builtin/include
-                tf-psa-crypto/drivers/everest/include
                 # Disabled for CANsub library
+                #tf-psa-crypto/drivers/everest/include
                 #tf-psa-crypto/drivers/pqcp/include
                 library
                 ${TF_PSA_CRYPTO_PRIVATE_INCLUDE_DIRS}
@@ -480,8 +481,8 @@ if(ENABLE_TESTING OR ENABLE_PROGRAMS)
                 tf-psa-crypto/include
                 tf-psa-crypto/drivers/builtin/include
                 library
-                tf-psa-crypto/drivers/everest/include
                 # Disabled for CANsub library
+                #tf-psa-crypto/drivers/everest/include
                 #tf-psa-crypto/drivers/pqcp/include
                 ${TF_PSA_CRYPTO_PRIVATE_INCLUDE_DIRS}
     )

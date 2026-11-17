@@ -1,12 +1,13 @@
 # Adaptions for CANsub library
+# - The everest driver has been removed
 # - The pqcp driver has been removed
 #
 
 set(drivers
     builtin
-    everest
     p256-m
     # Disabled for CANsub library
+    #everest
     #pqcp
 )
 
@@ -16,9 +17,9 @@ set(drivers
 # provides these include paths.
 set(TF_PSA_CRYPTO_DRIVERS_INCLUDE_DIRS
         ${CMAKE_CURRENT_SOURCE_DIR}/builtin/include
-        ${CMAKE_CURRENT_SOURCE_DIR}/everest/include
         ${CMAKE_CURRENT_SOURCE_DIR}/p256-m
         # Disabled for CANsub library
+        #${CMAKE_CURRENT_SOURCE_DIR}/everest/include
         #${CMAKE_CURRENT_SOURCE_DIR}/pqcp/include
 )
 
@@ -118,10 +119,10 @@ set(TF_PSA_CRYPTO_DRIVERS "${drivers}" PARENT_SCOPE)
 set(TF_PSA_CRYPTO_DRIVER_STATIC_TARGETS "${driver_static_targets}" PARENT_SCOPE)
 set(TF_PSA_CRYPTO_DRIVER_TARGETS "${driver_targets}" PARENT_SCOPE)
 
-add_subdirectory(everest)
 add_subdirectory(p256-m)
 add_subdirectory(builtin)
 # Disabled for CANsub library
+#add_subdirectory(everest)
 #add_subdirectory(pqcp)
 
 if (GEN_FILES)

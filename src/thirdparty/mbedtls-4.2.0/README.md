@@ -273,6 +273,7 @@ The following folders have been removed:
 * `tf-psa-crypto/ChangeLog.d`
 * `tf-psa-crypto/configs`
 * `tf-psa-crypto/docs`
+* `tf-psa-crypto/drivers/everest`
 * `tf-psa-crypto/drivers/pqcp`
 * `tf-psa-crypto/framework`
 * `tf-psa-crypto/programs`
@@ -295,13 +296,15 @@ The following files have been removed:
 * `tf-psa-crypto/.uncrustify.cfg`
 * `tf-psa-crypto/ChangeLog`
 
-The `pqcp` driver only provides ML-DSA, which the CANsub library does not use. `TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED` must
-stay undefined in the TF-PSA-Crypto configuration.
+The `everest` driver only provides X25519 and the `pqcp` driver only provides ML-DSA, which the CANsub library does not
+use. `MBEDTLS_ECDH_VARIANT_EVEREST_ENABLED` and `TF_PSA_CRYPTO_PQCP_MLDSA_ENABLED` must stay undefined in the
+TF-PSA-Crypto configuration.
 
 The following files have been changed:
 * `CMakeLists.txt`:
   * The framework folders are no longer used.
   * `GEN_FILES` defaults to `OFF`, as the generated files are included.
-  * The test include paths no longer list the removed `pqcp` driver.
+  * The test include paths no longer list the removed `everest` and `pqcp` drivers.
 * `tf-psa-crypto/CMakeLists.txt`: The framework folders are no longer used.
-* `tf-psa-crypto/drivers/CMakeLists.txt`: The removed `pqcp` driver is no longer built or used as an include path.
+* `tf-psa-crypto/drivers/CMakeLists.txt`: The removed `everest` and `pqcp` drivers are no longer built or used as include
+  paths.
