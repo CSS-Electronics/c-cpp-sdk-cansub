@@ -53,9 +53,6 @@ _Static_assert(CANSUB_STREAM_MAX == CANSUB_STREAM_CONTROL + 1, "CANSUB_STREAM_MA
 /** An API version as cansub_api_version_check() reports it: MAJOR in the upper 16 bits, MINOR in the lower 16 bits. */
 #define CANSUB_API_VERSION_MAKE(major, minor) (((uint32_t)(major) << 16) | (uint32_t)(minor))
 
-/** Supported CANsub API version, "05.00". */
-#define CANSUB_API_VERSION CANSUB_API_VERSION_MAKE(5, 0)
-
 /** Sample points are given in 0.01 %, so this is 100 %. */
 #define CANSUB_SAMPLE_POINT_SCALE (10000u)
 
@@ -160,6 +157,11 @@ static cansub_bittiming_limits const limits_data = {
     .seg2_min = 2,
     .seg2_max = 16,
     .sjw_max = 8,
+};
+
+static uint32_t const supported_api_versions[] = {
+    CANSUB_API_VERSION_MAKE(5, 0),
+    CANSUB_API_VERSION_MAKE(5, 1),
 };
 
 /***********************************************************************************************************************
@@ -393,13 +395,15 @@ CANSUB_API cansub_result cansub_api_version_check(char const *version, size_t ve
             *remote = parsed;
         }
 
-        if (parsed != CANSUB_API_VERSION)
+        result = CANSUB_RESULT_NOT_SUPPORTED;
+        for (size_t i = 0; i < ARRAY_SIZE(supported_api_versions); ++i)
         {
-            result = CANSUB_RESULT_NOT_SUPPORTED;
-            break;
+            if (parsed == supported_api_versions[i])
+            {
+                result = CANSUB_RESULT_OK;
+                break;
+            }
         }
-
-        result = CANSUB_RESULT_OK;
     } while (0);
 
     return result;
