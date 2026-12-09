@@ -1,4 +1,4 @@
-This folder contains all the third-party libraries used in the project.
+This folder contains the third-party libraries used by the core library.
 
 The committed code may have been adapted from the original source code.
 

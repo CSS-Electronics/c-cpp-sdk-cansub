@@ -8,3 +8,7 @@ Third-party code is placed under the `src/thirdparty` folder. The main implement
 * Only input from the public FFI is checked for NULL at runtime. Internal code relies on `assert()`.
 * Public FFI functions use copy-out buffers and never return borrowed pointers.
 * Avoid hidden allocations.
+
+## Versioning
+
+The core has a version of its own, `CANSUB_VERSION`. The rules for it and for the version of the socket glue are in the [root `CLAUDE.md`](../CLAUDE.md#versioning). A release of the core is always a release of the socket glue as well.

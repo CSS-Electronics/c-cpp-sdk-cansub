@@ -60,7 +60,7 @@ This builds a static library that bundles the third-party code (`libcansub.a`, `
 
 Options:
 
-* `CANSUB_BUILD_SOCKET_GLUE` (default `ON` on Windows and Linux): The socket glue, a static library.
+* `CANSUB_BUILD_SOCKET_GLUE` (default `ON` on Windows and Linux): The socket glue, a static and a shared library.
 
 ## License
 
