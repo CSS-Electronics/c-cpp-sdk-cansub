@@ -103,7 +103,7 @@ foreach (lib ${CANSUB_LIBRARIES})
     target_include_directories(${lib} PUBLIC ${LIBRARY_INCLUDE_DIRS})
     target_include_directories(${lib} PRIVATE ${LIBRARY_INCLUDE_DIRS_PRIVATE})
     target_link_libraries(${lib} PRIVATE ${LIBRARY_LINK_LIBS})
-    target_compile_options(${lib} PRIVATE $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -Wpedantic> $<$<C_COMPILER_ID:MSVC>:/W4>)
+    target_compile_options(${lib} PRIVATE $<$<C_COMPILER_ID:GNU,Clang,AppleClang>:-Wall -Wextra -pedantic-errors> $<$<C_COMPILER_ID:MSVC>:/W4>)
     target_link_options(${lib} PRIVATE $<$<PLATFORM_ID:Linux>:LINKER:--no-undefined>)
 endforeach ()
 

@@ -36,8 +36,8 @@ _Static_assert(sizeof(struct phr_chunked_decoder) <= sizeof(((cansub_http_chunke
  **********************************************************************************************************************/
 
 /***********************************************************************************************************************
-* Private variable definitions.
-***********************************************************************************************************************/
+ * Private variable definitions.
+ **********************************************************************************************************************/
 
 /***********************************************************************************************************************
  * Private function declarations.
@@ -108,8 +108,8 @@ static cansub_result cansub_http_parse_body_chunked(cansub_http_response *respon
 static cansub_result cansub_http_parse_body_until_close(cansub_http_response *response, cansub_ringbuffer const *ringbuffer, uint32_t received);
 
 /***********************************************************************************************************************
-* Public function definitions.
-***********************************************************************************************************************/
+ * Public function definitions.
+ **********************************************************************************************************************/
 
 bool cansub_http_field_valid(char const *field)
 {
@@ -389,8 +389,8 @@ cansub_result cansub_http_response_header(cansub_http_response const *response, 
 }
 
 /***********************************************************************************************************************
-* Private function definitions.
-***********************************************************************************************************************/
+ * Private function definitions.
+ **********************************************************************************************************************/
 
 static bool cansub_http_contains_no_ctrl_whitespace(char const *str)
 {
@@ -444,201 +444,263 @@ static size_t cansub_http_header_count(struct phr_header const *headers, size_t 
 
 static cansub_result cansub_http_parse_head(cansub_http_response *response, cansub_ringbuffer const *ringbuffer, char const *data, size_t size)
 {
-    /* Stack allocate storage for the headers. */
-    struct phr_header headers[CANSUB_HTTP_MAX_HEADERS];
-    size_t num_headers = CANSUB_HTTP_MAX_HEADERS;
-    int minor_version = 0;
-    int status = 0;
-    char const *message = NULL;
-    size_t message_size = 0;
+    cansub_result result = CANSUB_RESULT_ERROR;
 
-    int const header_length = phr_parse_response(data, size, &minor_version, &status, &message, &message_size, headers, &num_headers, 0);
-    if (header_length == -2)
+    do
     {
-        /* Not yet enough data. */
-        if (cansub_ringbuffer_full(ringbuffer))
+        /* Stack allocate storage for the headers. */
+        struct phr_header headers[CANSUB_HTTP_MAX_HEADERS];
+        size_t num_headers = CANSUB_HTTP_MAX_HEADERS;
+        int minor_version = 0;
+        int status = 0;
+        char const *message = NULL;
+        size_t message_size = 0;
+
+        int const header_length = phr_parse_response(
+            data,
+            size,
+            &minor_version,
+            &status,
+            &message,
+            &message_size,
+            headers,
+            &num_headers,
+            0);
+        if (header_length == -2)
         {
-            /* Unable to parse the header as the buffer is too small. */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
-        }
-        return CANSUB_RESULT_AGAIN;
-    }
-    if (header_length == -1)
-    {
-        /* Unable to parse the header. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-
-    for (size_t i = 0; i < num_headers; i++)
-    {
-        if (!headers[i].name)
-        {
-            /* Obsolete line folding (continuation line). */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
-        }
-        response->fields[i].name_offset = (uint32_t)(headers[i].name - data);
-        response->fields[i].name_size = (uint32_t)headers[i].name_len;
-        response->fields[i].value_offset = (uint32_t)(headers[i].value - data);
-        response->fields[i].value_size = (uint32_t)headers[i].value_len;
-    }
-    response->field_count = num_headers;
-    response->status = (uint32_t)status;
-    response->header_size = (uint32_t)header_length;
-
-    /* A repeated framing header makes the length of the body ambiguous.
-     * Other repeated headers are valid and are joined by cansub_http_response_header(). */
-    if ((cansub_http_header_count(headers, num_headers, "Transfer-Encoding") > 1) ||
-        (cansub_http_header_count(headers, num_headers, "Content-Length") > 1))
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-
-    char tmp[32];
-    cansub_result result;
-
-    /* The remote closes the transport after this response. */
-    result = cansub_http_response_header_first(response, data, "Connection", tmp, sizeof(tmp));
-    response->close = (result == CANSUB_RESULT_OK) && (cansub_strcasecmp(tmp, "close") == 0);
-
-    /* Determine the framing of the body. Transfer-Encoding takes precedence over Content-Length. */
-    result = cansub_http_response_header_first(response, data, "Transfer-Encoding", tmp, sizeof(tmp));
-    if (result == CANSUB_RESULT_OK)
-    {
-        if (cansub_strcasecmp(tmp, "chunked") != 0)
-        {
-            /* Only plain chunked is supported. */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
-        }
-
-        result = cansub_http_response_header_first(response, data, "Content-Length", tmp, sizeof(tmp));
-        if (result == CANSUB_RESULT_OK)
-        {
-            /* Chunked transfer encoding with a content-length makes no sense. Fail. */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
-        }
-
-        struct phr_chunked_decoder decoder;
-        memset(&decoder, 0x00, sizeof(decoder));
-        decoder.consume_trailer = 1;
-        memcpy(&response->decoder.storage, &decoder, sizeof(decoder));
-
-        response->framing = CANSUB_HTTP_BODY_CHUNKED;
-    }
-    else if (result != CANSUB_RESULT_NOT_FOUND)
-    {
-        /* Present, but too long to be a supported transfer encoding. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-    else if ((response->status == 101) || (response->status == 204) || (response->status == 304))
-    {
-        /* No body, regardless of the headers. */
-        response->decoder.expected_size = 0;
-        response->framing = CANSUB_HTTP_BODY_LENGTH;
-    }
-    else if ((response->status >= 100) && (response->status < 200))
-    {
-        /* Interim responses are never requested. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-    else
-    {
-        result = cansub_http_response_header_first(response, data, "Content-Length", tmp, sizeof(tmp));
-        if (result == CANSUB_RESULT_OK)
-        {
-            /* The body can never be larger than the buffer. */
-            if (!cansub_parse_u32(tmp, ringbuffer->size, &response->decoder.expected_size))
+            /* Not yet enough data. */
+            if (cansub_ringbuffer_full(ringbuffer))
             {
-                return CANSUB_RESULT_CONNECTION_PROTOCOL;
+                /* Unable to parse the header as the buffer is too small. */
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
             }
+            result = CANSUB_RESULT_AGAIN;
+            break;
+        }
+        if (header_length == -1)
+        {
+            /* Unable to parse the header. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+
+        bool folded = false;
+        for (size_t i = 0; i < num_headers; i++)
+        {
+            if (!headers[i].name)
+            {
+                /* Obsolete line folding (continuation line). */
+                folded = true;
+                break;
+            }
+
+            response->fields[i].name_offset = (uint32_t)(headers[i].name - data);
+            response->fields[i].name_size = (uint32_t)headers[i].name_len;
+            response->fields[i].value_offset = (uint32_t)(headers[i].value - data);
+            response->fields[i].value_size = (uint32_t)headers[i].value_len;
+        }
+        if (folded)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+        response->field_count = num_headers;
+        response->status = (uint32_t)status;
+        response->header_size = (uint32_t)header_length;
+
+        /* A repeated framing header makes the length of the body ambiguous.
+         * Other repeated headers are valid and are joined by cansub_http_response_header(). */
+        if ((cansub_http_header_count(headers, num_headers, "Transfer-Encoding") > 1) ||
+            (cansub_http_header_count(headers, num_headers, "Content-Length") > 1))
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+
+        char tmp[32];
+
+        /* The remote closes the transport after this response. */
+        result = cansub_http_response_header_first(response, data, "Connection", tmp, sizeof(tmp));
+        response->close = (result == CANSUB_RESULT_OK) && (cansub_strcasecmp(tmp, "close") == 0);
+
+        /* Determine the framing of the body. Transfer-Encoding takes precedence over Content-Length. */
+        result = cansub_http_response_header_first(response, data, "Transfer-Encoding", tmp, sizeof(tmp));
+        if (result == CANSUB_RESULT_OK)
+        {
+            if (cansub_strcasecmp(tmp, "chunked") != 0)
+            {
+                /* Only plain chunked is supported. */
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
+            }
+
+            result = cansub_http_response_header_first(response, data, "Content-Length", tmp, sizeof(tmp));
+            if (result == CANSUB_RESULT_OK)
+            {
+                /* Chunked transfer encoding with a content-length makes no sense. Fail. */
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
+            }
+
+            struct phr_chunked_decoder decoder;
+            memset(&decoder, 0x00, sizeof(decoder));
+            decoder.consume_trailer = 1;
+            memcpy(&response->decoder.storage, &decoder, sizeof(decoder));
+
+            response->framing = CANSUB_HTTP_BODY_CHUNKED;
+        }
+        else if (result != CANSUB_RESULT_NOT_FOUND)
+        {
+            /* Present, but too long to be a supported transfer encoding. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+        else if ((response->status == 101) || (response->status == 204) || (response->status == 304))
+        {
+            /* No body, regardless of the headers. */
+            response->decoder.expected_size = 0;
             response->framing = CANSUB_HTTP_BODY_LENGTH;
         }
-        else if (result == CANSUB_RESULT_NOT_FOUND)
+        else if ((response->status >= 100) && (response->status < 200))
         {
-            /* No length, the body ends when the remote closes the transport. */
-            response->framing = CANSUB_HTTP_BODY_UNTIL_CLOSE;
+            /* Interim responses are never requested. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
         }
         else
         {
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
+            result = cansub_http_response_header_first(response, data, "Content-Length", tmp, sizeof(tmp));
+            if (result == CANSUB_RESULT_OK)
+            {
+                /* The body can never be larger than the buffer. */
+                if (!cansub_parse_u32(tmp, ringbuffer->size, &response->decoder.expected_size))
+                {
+                    result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                    break;
+                }
+                response->framing = CANSUB_HTTP_BODY_LENGTH;
+            }
+            else if (result == CANSUB_RESULT_NOT_FOUND)
+            {
+                /* No length, the body ends when the remote closes the transport. */
+                response->framing = CANSUB_HTTP_BODY_UNTIL_CLOSE;
+            }
+            else
+            {
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
+            }
         }
-    }
 
-    return CANSUB_RESULT_OK;
+        result = CANSUB_RESULT_OK;
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_http_parse_body_length(cansub_http_response *response, cansub_ringbuffer const *ringbuffer, uint32_t received)
 {
-    if (received < response->decoder.expected_size)
+    cansub_result result = CANSUB_RESULT_ERROR;
+
+    do
     {
-        if (cansub_ringbuffer_full(ringbuffer))
+        if (received < response->decoder.expected_size)
         {
-            /* Unable to parse the response as the buffer is too small. */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
+            if (cansub_ringbuffer_full(ringbuffer))
+            {
+                /* Unable to parse the response as the buffer is too small. */
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
+            }
+            result = CANSUB_RESULT_AGAIN;
+            break;
         }
-        return CANSUB_RESULT_AGAIN;
-    }
-    if ((received > response->decoder.expected_size) && (response->status != 101))
-    {
-        /* Additional bytes after the first response, unexpected. After 101 they belong to the upgraded protocol. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        if ((received > response->decoder.expected_size) && (response->status != 101))
+        {
+            /* Additional bytes after the first response, unexpected. After 101 they belong to the upgraded protocol. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    response->decoder.decoded_size = response->decoder.expected_size;
-    response->body_size = response->decoder.decoded_size;
+        response->decoder.decoded_size = response->decoder.expected_size;
+        response->body_size = response->decoder.decoded_size;
 
-    return CANSUB_RESULT_OK;
+        result = CANSUB_RESULT_OK;
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_http_parse_body_chunked(cansub_http_response *response, cansub_ringbuffer *ringbuffer, char *body, uint32_t received)
 {
-    /* Only the bytes after the already decoded body are new. */
-    size_t raw_size = received - response->decoder.decoded_size;
+    cansub_result result = CANSUB_RESULT_ERROR;
 
-    struct phr_chunked_decoder decoder;
-    memcpy(&decoder, &response->decoder.storage, sizeof(decoder));
-    ssize_t const ret = phr_decode_chunked(&decoder, body + response->decoder.decoded_size, &raw_size);
-    memcpy(&response->decoder.storage, &decoder, sizeof(decoder));
-    response->decoder.decoded_size += (uint32_t)raw_size;
-
-    /* Drop the consumed chunk framing, so new data follows the decoded body. */
-    cansub_ringbuffer_truncate(ringbuffer, response->header_size + response->decoder.decoded_size);
-
-    if (ret == -2)
+    do
     {
-        /* Not yet enough data. */
-        if (cansub_ringbuffer_full(ringbuffer))
+        /* Only the bytes after the already decoded body are new. */
+        size_t raw_size = received - response->decoder.decoded_size;
+
+        struct phr_chunked_decoder decoder;
+        memcpy(&decoder, &response->decoder.storage, sizeof(decoder));
+        ssize_t const ret = phr_decode_chunked(&decoder, body + response->decoder.decoded_size, &raw_size);
+        memcpy(&response->decoder.storage, &decoder, sizeof(decoder));
+        response->decoder.decoded_size += (uint32_t)raw_size;
+
+        /* Drop the consumed chunk framing, so new data follows the decoded body. */
+        cansub_ringbuffer_truncate(ringbuffer, response->header_size + response->decoder.decoded_size);
+
+        if (ret == -2)
         {
-            /* Unable to parse the response as the buffer is too small. */
-            return CANSUB_RESULT_CONNECTION_PROTOCOL;
+            /* Not yet enough data. */
+            if (cansub_ringbuffer_full(ringbuffer))
+            {
+                /* Unable to parse the response as the buffer is too small. */
+                result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+                break;
+            }
+            result = CANSUB_RESULT_AGAIN;
+            break;
         }
-        return CANSUB_RESULT_AGAIN;
-    }
-    if (ret == -1)
-    {
-        /* Unable to parse the response. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-    if (ret > 0)
-    {
-        /* Additional bytes after the first response, unexpected. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        if (ret == -1)
+        {
+            /* Unable to parse the response. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+        if (ret > 0)
+        {
+            /* Additional bytes after the first response, unexpected. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    response->body_size = response->decoder.decoded_size;
+        response->body_size = response->decoder.decoded_size;
 
-    return CANSUB_RESULT_OK;
+        result = CANSUB_RESULT_OK;
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_http_parse_body_until_close(cansub_http_response *response, cansub_ringbuffer const *ringbuffer, uint32_t received)
 {
-    /* The body runs until the remote closes the transport, the caller completes it on EOF. */
-    response->body_size = received;
+    cansub_result result = CANSUB_RESULT_ERROR;
 
-    if (cansub_ringbuffer_full(ringbuffer))
+    do
     {
-        /* Unable to hold the response as the buffer is too small. */
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        /* The body runs until the remote closes the transport, the caller completes it on EOF. */
+        response->body_size = received;
 
-    return CANSUB_RESULT_AGAIN;
+        if (cansub_ringbuffer_full(ringbuffer))
+        {
+            /* Unable to hold the response as the buffer is too small. */
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+
+        result = CANSUB_RESULT_AGAIN;
+    } while (0);
+
+    return result;
 }

@@ -78,8 +78,8 @@ _Static_assert(CANSUB_DATA_HDLC_TX_SIZE <= CANSUB_WEBSOCKET_PAYLOAD_MAX, "HDLC T
  **********************************************************************************************************************/
 
 /***********************************************************************************************************************
-* Private variable definitions.
-***********************************************************************************************************************/
+ * Private variable definitions.
+ **********************************************************************************************************************/
 
 /***********************************************************************************************************************
  * Private function declarations.
@@ -162,8 +162,8 @@ static cansub_stream_vtable const cansub_stream_data_vtable = {
 };
 
 /***********************************************************************************************************************
-* Public function definitions.
-***********************************************************************************************************************/
+ * Public function definitions.
+ **********************************************************************************************************************/
 
 cansub_result cansub_stream_data_init(cansub_stream_data *stream)
 {
@@ -465,8 +465,8 @@ cansub_result cansub_stream_data_recv(cansub_stream_data *stream, cansub_frame *
 }
 
 /***********************************************************************************************************************
-* Private function definitions.
-***********************************************************************************************************************/
+ * Private function definitions.
+ **********************************************************************************************************************/
 
 static cansub_ringbuffer *cansub_data_tx_source(cansub_stream_obj *base)
 {
@@ -508,26 +508,33 @@ static cansub_result cansub_data_tx_done(cansub_stream_obj *base)
 static cansub_ringbuffer *cansub_data_rx_sink(cansub_stream_obj *base)
 {
     cansub_stream_data *stream = CONTAINER_OF(base, cansub_stream_data, base);
+    cansub_ringbuffer *result = NULL;
 
-    if (cansub_ringbuffer_full(&stream->rx))
+    do
     {
-        return NULL;
-    }
+        if (cansub_ringbuffer_full(&stream->rx))
+        {
+            break;
+        }
 
-    /* Received data waits while frames are unread. Only read on while any HDLC frame still fits into the frame queue:
-     * then cansub_data_process() never holds anything back, so everything received is processed before the transport
-     * is read again. E.g. a WebSocket close is never left behind while the remote's close_notify is read. */
-    if (cansub_data_frames_space(stream) < CANSUB_DATA_FRAMES_WORST)
-    {
-        return NULL;
-    }
+        /* Received data waits while frames are unread. Only read on while any HDLC frame still fits into the frame
+         * queue: then cansub_data_process() never holds anything back, so everything received is processed before the
+         * transport is read again. E.g. a WebSocket close is never left behind while the remote's close_notify is read.
+         * */
+        if (cansub_data_frames_space(stream) < CANSUB_DATA_FRAMES_WORST)
+        {
+            break;
+        }
 
-    if (!CANSUB_STATE_IN(stream->state, CANSUB_DATA_MASK_RECEIVING))
-    {
-        return NULL;
-    }
+        if (!CANSUB_STATE_IN(stream->state, CANSUB_DATA_MASK_RECEIVING))
+        {
+            break;
+        }
 
-    return &stream->rx;
+        result = &stream->rx;
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_data_rx_done(cansub_stream_obj *base)
@@ -613,76 +620,98 @@ static bool cansub_data_wants_transport(cansub_stream_obj const *base)
 
 static cansub_result cansub_data_upgrade(cansub_stream_data *stream)
 {
-    /* Parse the result (there may be additional websocket data after this). */
-    cansub_result upgrade_result = cansub_http_parse_response(&stream->upgrade_response, &stream->rx);
-    if ((stream->upgrade_response.header_size != 0) && (stream->upgrade_response.status != 101))
-    {
-        /* Rejected, the body of the response is not needed. */
-        return CANSUB_RESULT_CONNECTION_REJECTED;
-    }
-    if (upgrade_result != CANSUB_RESULT_OK)
-    {
-        /* Incomplete, or an invalid response. */
-        return (upgrade_result == CANSUB_RESULT_AGAIN) ? CANSUB_RESULT_OK : upgrade_result;
-    }
+    cansub_result result = CANSUB_RESULT_ERROR;
 
-    if (stream->upgrade_response.status != 101)
+    do
     {
-        return CANSUB_RESULT_CONNECTION_REJECTED;
-    }
+        /* Parse the result (there may be additional websocket data after this). */
+        cansub_result upgrade_result = cansub_http_parse_response(&stream->upgrade_response, &stream->rx);
+        if ((stream->upgrade_response.header_size != 0) && (stream->upgrade_response.status != 101))
+        {
+            /* Rejected, the body of the response is not needed. */
+            result = CANSUB_RESULT_CONNECTION_REJECTED;
+            break;
+        }
+        if (upgrade_result != CANSUB_RESULT_OK)
+        {
+            /* Incomplete, or an invalid response. */
+            result = (upgrade_result == CANSUB_RESULT_AGAIN) ? CANSUB_RESULT_OK : upgrade_result;
+            break;
+        }
 
-    /* Check the headers. The parser left the response linear at the start of rx. */
-    void const *const data = cansub_ringbuffer_spans_read(&stream->rx).span_1;
-    char tmp[64];
-    cansub_result result;
+        if (stream->upgrade_response.status != 101)
+        {
+            result = CANSUB_RESULT_CONNECTION_REJECTED;
+            break;
+        }
 
-    result = cansub_http_response_header_first(&stream->upgrade_response, data, "Upgrade", tmp, sizeof(tmp));
-    if (result < 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-    if (cansub_strcasecmp(tmp, "websocket") != 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        /* Check the headers. The parser left the response linear at the start of rx. */
+        void const *const data = cansub_ringbuffer_spans_read(&stream->rx).span_1;
+        char tmp[64];
 
-    result = cansub_http_response_header_first(&stream->upgrade_response, data, "Connection", tmp, sizeof(tmp));
-    if (result < 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
-    if (cansub_strcasecmp(tmp, "upgrade") != 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        result = cansub_http_response_header_first(&stream->upgrade_response, data, "Upgrade", tmp, sizeof(tmp));
+        if (result < 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+        if (cansub_strcasecmp(tmp, "websocket") != 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    result = cansub_http_response_header_first(&stream->upgrade_response, data, "Sec-WebSocket-Accept", tmp, sizeof(tmp));
-    if (result < 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        result = cansub_http_response_header_first(&stream->upgrade_response, data, "Connection", tmp, sizeof(tmp));
+        if (result < 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
+        if (cansub_strcasecmp(tmp, "upgrade") != 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    char expected_accept[CANSUB_WEBSOCKET_ACCEPT_LENGTH + 1];
-    result = cansub_websocket_accept_compute(stream->websocket_key, expected_accept, sizeof(expected_accept));
-    if (result != CANSUB_RESULT_OK)
-    {
-        return result;
-    }
-    if (strcmp(expected_accept, tmp) != 0)
-    {
-        return CANSUB_RESULT_CONNECTION_PROTOCOL;
-    }
+        result = cansub_http_response_header_first(
+            &stream->upgrade_response,
+            data,
+            "Sec-WebSocket-Accept",
+            tmp,
+            sizeof(tmp));
+        if (result < 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    /* Remove the HTTP upgrade response from the buffer. */
-    cansub_ringbuffer_commit_read(&stream->rx, stream->upgrade_response.header_size);
-    stream->state = CANSUB_DATA_STREAM_STATE_OPEN;
+        char expected_accept[CANSUB_WEBSOCKET_ACCEPT_LENGTH + 1];
+        result = cansub_websocket_accept_compute(stream->websocket_key, expected_accept, sizeof(expected_accept));
+        if (result != CANSUB_RESULT_OK)
+        {
+            break;
+        }
+        if (strcmp(expected_accept, tmp) != 0)
+        {
+            result = CANSUB_RESULT_CONNECTION_PROTOCOL;
+            break;
+        }
 
-    return CANSUB_RESULT_OK;
+        /* Remove the HTTP upgrade response from the buffer. */
+        cansub_ringbuffer_commit_read(&stream->rx, stream->upgrade_response.header_size);
+        stream->state = CANSUB_DATA_STREAM_STATE_OPEN;
+
+        result = CANSUB_RESULT_OK;
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_data_process(cansub_stream_data *stream)
 {
     struct net_buf_simple *const hdlc_rx = &stream->hdlc_rx;
+    cansub_result result = CANSUB_RESULT_OK;
+    bool held_back = false;
 
     while (true)
     {
@@ -701,7 +730,8 @@ static cansub_result cansub_data_process(cansub_stream_data *stream)
             if (cansub_data_frames_space(stream) < worst)
             {
                 /* Hold back the received data until frames are read. */
-                return CANSUB_RESULT_OK;
+                held_back = true;
+                break;
             }
 
             /* The decoder destuffs in place between the boundary bytes, which is fine as that part is consumed afterwards.
@@ -713,6 +743,12 @@ static cansub_result cansub_data_process(cansub_stream_data *stream)
             /* A failed span may be an unterminated frame cut short by the start of the next one. Keep its closing
              * boundary byte (left untouched by the decoder) as a possible start, so the next frame is not lost. */
             (void)net_buf_simple_pull(hdlc_rx, (decoded < 0) ? (size_t)(span - 1) : span);
+        }
+
+        if (held_back)
+        {
+            result = CANSUB_RESULT_OK;
+            break;
         }
 
         /* Move the incomplete frame to the front to make room. */
@@ -731,75 +767,92 @@ static cansub_result cansub_data_process(cansub_stream_data *stream)
 
         size_t const tailroom = net_buf_simple_tailroom(hdlc_rx);
 
-        cansub_result const result = cansub_websocket_read(&stream->websocket_rx, &stream->rx, net_buf_simple_tail(hdlc_rx), tailroom);
+        result = cansub_websocket_read(&stream->websocket_rx, &stream->rx, net_buf_simple_tail(hdlc_rx), tailroom);
         if (result == CANSUB_RESULT_CLOSED)
         {
-            return cansub_data_remote_close(stream);
+            result = cansub_data_remote_close(stream);
+            break;
         }
         if (result <= 0)
         {
             /* Need more data, or a protocol violation. */
-            return result;
+            break;
         }
 
         (void)net_buf_simple_add(hdlc_rx, (size_t)result);
     }
+
+    return result;
 }
 
 static cansub_result cansub_data_remote_close(cansub_stream_data *stream)
 {
-    if (CANSUB_STATE_IN(stream->state, CANSUB_DATA_MASK_CLOSE_SENT))
-    {
-        /* The close from this end is confirmed. */
-        stream->clean_close = true;
+    cansub_result result = CANSUB_RESULT_ERROR;
 
-        if (stream->close_queued && cansub_ringbuffer_empty(&stream->tx))
+    do
+    {
+        if (CANSUB_STATE_IN(stream->state, CANSUB_DATA_MASK_CLOSE_SENT))
         {
-            return CANSUB_RESULT_CLOSED;
+            /* The close from this end is confirmed. */
+            stream->clean_close = true;
+
+            if (stream->close_queued && cansub_ringbuffer_empty(&stream->tx))
+            {
+                result = CANSUB_RESULT_CLOSED;
+                break;
+            }
+
+            /* Both ends closed at the same time, the close frame of this end is still pending. */
+        }
+        else
+        {
+            /* Initiated by the remote, answer it. */
+            result = cansub_websocket_mask_generate(stream->close_mask);
+            if (result != CANSUB_RESULT_OK)
+            {
+                break;
+            }
+            stream->close_queued = false;
         }
 
-        /* Both ends closed at the same time, the close frame of this end is still pending. */
-    }
-    else
-    {
-        /* Initiated by the remote, answer it. */
-        cansub_result const result = cansub_websocket_mask_generate(stream->close_mask);
-        if (result != CANSUB_RESULT_OK)
-        {
-            return result;
-        }
-        stream->close_queued = false;
-    }
+        /* CAN frames not yet written are discarded, the remote no longer accepts them. */
+        net_buf_simple_reset(&stream->hdlc_tx);
+        stream->state = CANSUB_DATA_STREAM_STATE_REMOTE_CLOSE;
 
-    /* CAN frames not yet written are discarded, the remote no longer accepts them. */
-    net_buf_simple_reset(&stream->hdlc_tx);
-    stream->state = CANSUB_DATA_STREAM_STATE_REMOTE_CLOSE;
+        result = CANSUB_RESULT_OK;
+    } while (0);
 
-    return CANSUB_RESULT_OK;
+    return result;
 }
 
 static uint16_t cansub_data_hdlc_span(cansub_stream_data *stream)
 {
     struct net_buf_simple *const hdlc_rx = &stream->hdlc_rx;
+    uint16_t result = 0;
 
-    uint8_t const *const start = memchr(hdlc_rx->data, HDLC_BOUNDARY_BYTE, hdlc_rx->len);
-    if (!start)
+    do
     {
-        /* No start boundary, these bytes can never be part of a frame. */
-        net_buf_simple_reset(hdlc_rx);
-        return 0;
-    }
+        uint8_t const *const start = memchr(hdlc_rx->data, HDLC_BOUNDARY_BYTE, hdlc_rx->len);
+        if (!start)
+        {
+            /* No start boundary, these bytes can never be part of a frame. */
+            net_buf_simple_reset(hdlc_rx);
+            break;
+        }
 
-    /* Discard any bytes before the start boundary. */
-    (void)net_buf_simple_pull(hdlc_rx, (size_t)(start - hdlc_rx->data));
+        /* Discard any bytes before the start boundary. */
+        (void)net_buf_simple_pull(hdlc_rx, (size_t)(start - hdlc_rx->data));
 
-    uint8_t const *const end = memchr(hdlc_rx->data + 1, HDLC_BOUNDARY_BYTE, hdlc_rx->len - 1);
-    if (!end)
-    {
-        return 0;
-    }
+        uint8_t const *const end = memchr(hdlc_rx->data + 1, HDLC_BOUNDARY_BYTE, hdlc_rx->len - 1);
+        if (!end)
+        {
+            break;
+        }
 
-    return (uint16_t)(end + 1 - hdlc_rx->data);
+        result = (uint16_t)(end + 1 - hdlc_rx->data);
+    } while (0);
+
+    return result;
 }
 
 static cansub_result cansub_data_flush(cansub_stream_data *stream)

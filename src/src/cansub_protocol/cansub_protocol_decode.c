@@ -30,8 +30,8 @@
  **********************************************************************************************************************/
 
 /***********************************************************************************************************************
-* Private variable definitions.
-***********************************************************************************************************************/
+ * Private variable definitions.
+ **********************************************************************************************************************/
 
 /***********************************************************************************************************************
  * Private function declarations.
@@ -67,8 +67,8 @@ static int message_decode(struct net_buf_simple *data, cansub_protocol_decode_cb
 static int error_value_to_type(uint8_t error_value, cansub_error_frame_type *error_type);
 
 /***********************************************************************************************************************
-* Public function definitions.
-***********************************************************************************************************************/
+ * Public function definitions.
+ **********************************************************************************************************************/
 int cansub_protocol_decode(struct net_buf_simple *data, cansub_protocol_decode_cb_t msg_cb, void* user_data)
 {
     assert(data);
@@ -77,8 +77,8 @@ int cansub_protocol_decode(struct net_buf_simple *data, cansub_protocol_decode_c
 }
 
 /***********************************************************************************************************************
-* Private function definitions.
-***********************************************************************************************************************/
+ * Private function definitions.
+ **********************************************************************************************************************/
 static int frames_decode(struct net_buf_simple *data, cansub_protocol_decode_cb_t msg_cb, void* user_data)
 {
     int ret = 0;
@@ -227,7 +227,7 @@ static int frame_decode(struct net_buf_simple *data, cansub_protocol_decode_cb_t
 
         ret = 0;
 
-    } while ( 0 );
+    } while (0);
 
     return ret;
 }
@@ -374,7 +374,7 @@ static int message_decode(struct net_buf_simple *data, cansub_protocol_decode_cb
         }
         ret = 0;
 
-    } while ( 0 );
+    } while (0);
 
     return ret;
 }

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MIT
+#
+# Third-party code keeps its own style. Never reformat it.
+---
+DisableFormat: true
+SortIncludes:
+  Enabled: false
+...

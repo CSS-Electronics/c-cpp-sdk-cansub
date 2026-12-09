@@ -129,8 +129,8 @@ typedef struct cansub_bittiming_limits
 } cansub_bittiming_limits;
 
 /***********************************************************************************************************************
-* Private variable definitions.
-***********************************************************************************************************************/
+ * Private variable definitions.
+ **********************************************************************************************************************/
 
 static uint32_t library_users = 0;
 static cansub_lock library_lock = CANSUB_LOCK_INIT;
@@ -310,8 +310,8 @@ static int cansub_verify_certificate(void *user_data, mbedtls_x509_crt *certific
 static bool cansub_certificate_matches_device(mbedtls_x509_crt const *certificate, char const *device_id);
 
 /***********************************************************************************************************************
-* Public function definitions.
-***********************************************************************************************************************/
+ * Public function definitions.
+ **********************************************************************************************************************/
 
 CANSUB_API uint32_t cansub_version(void)
 {
@@ -1448,8 +1448,8 @@ CANSUB_API cansub_result cansub_request_in_flight(cansub_ctx const *ctx, uint64_
 }
 
 /***********************************************************************************************************************
-* Private function definitions.
-***********************************************************************************************************************/
+ * Private function definitions.
+ **********************************************************************************************************************/
 
 static bool cansub_library_initialized(void)
 {

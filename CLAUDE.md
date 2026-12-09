@@ -19,6 +19,8 @@ The overview may be out of date. When the overview and the behavior of a device 
 └── src                     # Source code for the core library.
 ```
 
+First-party code is all code in this repository except the third-party code under `src/thirdparty`: the public header in `include`, the core library in `src/src`, the socket glue in `glue`, the examples in `examples` and the build files. Third-party code keeps its own style and is never changed to follow the rules below.
+
 ## Building
 
 The build uses CMake, and all dependencies are included in `src/thirdparty`:
@@ -30,6 +32,24 @@ cmake --build build -j
 
 * This builds a static library that bundles the third-party code (`libcansub.a`, `cansub_static.lib` with MSVC) and a shared library (`libcansub.so`, `cansub.dll` on Windows).
 * Use a build directory of your own. `cmake-build-debug` and `cmake-build-release` belong to the CLion IDE.
+* The header must be consumable from C11 and C++11.
+* The C code has C11 as the baseline.
+
+## Coding style
+
+* Every first-party file ends with exactly one newline: The last line is terminated, and no empty lines follow it.
+* First-party C code has a single exit per function. Set a result variable and leave a `do { ... } while (0);` block with `break` instead of returning early. Clean up and return once, after the block.
+* Argument NULL checks go first inside the `do { ... } while (0);` block. An early `return` before the block is allowed for these checks only, but not preferred.
+* Lines are at most 120 columns. If a function call, declaration or definition does not fit, break after the opening parenthesis and put each argument or parameter on its own line, indented one level (4 spaces) from the start of the statement. The closing parenthesis follows the last argument or parameter, never on a line of its own:
+
+  ```c
+  result = cansub_http_response_header_first(
+      &stream->upgrade_response,
+      data,
+      "Sec-WebSocket-Accept",
+      tmp,
+      sizeof(tmp));
+  ```
 
 ## Licensing
 
