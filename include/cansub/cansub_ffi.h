@@ -304,6 +304,14 @@ typedef int32_t cansub_result;
  * The CONNECTION_* codes describe how the data transport or a request ended. @ref cansub_error() returns them for the
  * data stream. @ref cansub_response_recv() and @ref cansub_response_peek() return them for a failed request: The call
  * itself succeeded, the tag is set and @ref cansub_response_recv() consumed the response.
+ *
+ * Negative codes are allocated in blocks of 0x10000. This library only returns codes from -1 to -0xFFFF and
+ * @ref CANSUB_RESULT_ERROR. The other blocks are reserved for layers built on the library, which may return their own
+ * codes as a @ref cansub_result alongside these:
+ * - -0x10000 to -0x1FFFF - the socket glue.
+ * - -0x20000 and below - reserved for future layers.
+ *
+ * The first code of each block (e.g. -0x10000) is not used.
  */
 typedef enum cansub_result_code {
     /** Success. */

@@ -21,6 +21,21 @@ The host is always required. It is what the glue connects to, and it is sent in 
 - Running out of memory while parsing the mTLS certificate or key can be reported as CANSUB_OPTIONS_FAULT_MTLS_CERTIFICATE or
   CANSUB_OPTIONS_FAULT_MTLS_KEY. Retry before treating the input as invalid.
 
+## Result codes
+
+Negative result codes are allocated in blocks of 0x10000, so a code's owner is `(-code) >> 16`:
+
+| Block    | Range                | Owner                                        |
+|----------|----------------------|----------------------------------------------|
+| 0        | -1 to -0xFFFF        | Core library (cansub_result_code)            |
+| 1        | -0x10000 to -0x1FFFF | Socket glue (cansub_socket_glue_result_code) |
+| 2 and up | -0x20000 and below   | Reserved for future layers                   |
+| 0x8000   | INT32_MIN            | CANSUB_RESULT_ERROR                          |
+
+- The core library never returns a code outside block 0, except CANSUB_RESULT_ERROR.
+- The first code of each block (e.g. -0x10000) is not used.
+- cansub_result_name() only knows the core codes. Layers name their own codes.
+
 ## Threading
 
 - cansub_library_init() and cansub_library_deinit() are thread-safe and reference counted. They may run concurrently with any library function.

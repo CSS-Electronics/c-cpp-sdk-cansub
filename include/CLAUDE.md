@@ -7,6 +7,7 @@ This folder contains the public interface of the CANsub library in the `cansub/c
 * The last bit in the `cansub_frame_flags` enum is reserved for future expansion.
 * All changes to the FFI must keep `docs/implementer_notes.md` consistent with the header.
 * `src/CMakeLists.txt` reads the library version from the header with a regular expression that expects `#define CANSUB_VERSION 0x<hex digits>` on one line. Keep `CANSUB_VERSION` in that form, or update the CMake file in the same change.
+* The header must be consumable from C11 and C++11.
 
 ## Corrections
 
