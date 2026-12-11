@@ -33,6 +33,7 @@ cmake --build build -j
 
 * This builds a static library that bundles the third-party code (`libcansub.a`, `cansub_static.lib` with MSVC) and a shared library (`libcansub.so`, `cansub.dll` on Windows).
 * With the CMake option `CANSUB_BUILD_SOCKET_GLUE` (default ON on Windows and Linux), it also builds the socket glue as a static library (`libcansub_socket_glue.a`) and a shared library (`libcansub_socket_glue_shared.so`). See `glue/README.md`.
+* With the CMake option `CANSUB_INSTALL` (default ON), `cmake --install` installs the libraries, the public headers and the CMake package `cansub` (`find_package(cansub)`, the same `cansub::` targets). Public include directories of exported targets are wrapped in `$<BUILD_INTERFACE:...>`, as the install tree has its own.
 * Use a build directory of your own. `cmake-build-debug` and `cmake-build-release` belong to the CLion IDE.
 * The public headers of the core library and the socket glue must be consumable from C11 and C++11.
 * The C code has C11 as the baseline.

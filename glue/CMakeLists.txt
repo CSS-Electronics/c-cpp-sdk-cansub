@@ -22,7 +22,7 @@ set(LIBRARY_SOURCE_FILES
 )
 
 set(LIBRARY_INCLUDE_DIRS
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
 
 # Glue version from CANSUB_SOCKET_GLUE_VERSION in the public header (CALVER: 0xYYYYMMDD as 16.8.8 bits). The glue has a
@@ -85,3 +85,10 @@ set_target_properties(cansub_socket_glue_shared PROPERTIES
     VERSION   ${CANSUB_SOCKET_GLUE_VERSION_STRING}
     SOVERSION ${CANSUB_SOCKET_GLUE_VERSION_STRING}
 )
+
+if(CANSUB_INSTALL)
+    install(TARGETS cansub_socket_glue cansub_socket_glue_shared EXPORT cansubTargets
+        INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/cansub DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES THIRD_PARTY_NOTICES.md DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/cansub/glue)
+endif()

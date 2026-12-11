@@ -28,7 +28,8 @@ if(WIN32)
     # MBEDTLS_THREADING_ALT: mbedtls/threading.h includes threading_alt.h, in the mbedTLS and in the library sources.
     include_directories(${CMAKE_CURRENT_SOURCE_DIR}/src/mbedtls_alt)
 endif()
-add_subdirectory(thirdparty/mbedtls-4.2.0)
+# EXCLUDE_FROM_ALL also leaves out its install rules: Its objects are bundled into the static library.
+add_subdirectory(thirdparty/mbedtls-4.2.0 EXCLUDE_FROM_ALL)
 
 add_subdirectory(thirdparty/zephyr-4.5.0)
 
@@ -49,7 +50,7 @@ set(LIBRARY_SOURCE_FILES
 )
 
 set(LIBRARY_INCLUDE_DIRS
-    ${CMAKE_CURRENT_SOURCE_DIR}/../include
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/../include>
 )
 
 set(LIBRARY_INCLUDE_DIRS_PRIVATE
@@ -155,4 +156,9 @@ endif()
 if(CMAKE_C_COMPILER_ID MATCHES "^(GNU|Clang)$" AND NOT CMAKE_C_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
     # Strip the symbol table from release builds of the shared library.
     target_link_options(cansub_shared PRIVATE $<$<CONFIG:Release,MinSizeRel>:-s>)
+endif()
+
+if(CANSUB_INSTALL)
+    install(TARGETS cansub cansub_shared EXPORT cansubTargets INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/../include/cansub/cansub_ffi.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/cansub)
 endif()

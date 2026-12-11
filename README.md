@@ -61,6 +61,7 @@ This builds a static library that bundles the third-party code (`libcansub.a`, `
 Options:
 
 * `CANSUB_BUILD_SOCKET_GLUE` (default `ON` on Windows and Linux): The socket glue, a static and a shared library.
+* `CANSUB_INSTALL` (default `ON`): Install rules for the libraries, the headers and a CMake package. After `cmake --install build --prefix <dir>`, `find_package(cansub)` provides the same `cansub::` targets. This also lets a project that links the SDK through FetchContent install and export its own targets.
 
 ## License
 
